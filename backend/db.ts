@@ -1,3 +1,4 @@
+import { supabase } from './supabase';
 import fs from 'fs';
 import path from 'path';
 import { User, Event, Ticket, Transaction } from '../types';
@@ -295,4 +296,11 @@ export class Database {
     this.save(data);
     return tx;
   }
+  public static async getEventsFromSupabase() {
+    const { data, error } = await supabase
+        .from('events')
+    .select('*');
+    if (error) throw error;
+    return data;
+    }
 }

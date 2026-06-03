@@ -1,3 +1,7 @@
+import dotenv from 'dotenv';
+dotenv.config();
+import { supabase } from './backend/supabase';
+
 import express from 'express';
 import path from 'path';
 import cors from 'cors';
@@ -11,6 +15,7 @@ import { Event, ChatMessage, IntentType, Ticket, Transaction, User } from './typ
 
 // Initialize the secure Gemini API client on the backend ONLY.
 // If the variable is missing, we handle it gracefully with a notice.
+const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.API_KEY || '';
 let ai: GoogleGenAI | null = null;
 if (GEMINI_API_KEY) {
@@ -20,7 +25,6 @@ if (GEMINI_API_KEY) {
 }
 
 const app = express();
-const PORT = 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'omnitick-bharat-jwt-secret-1592005';
 
 app.use(express.json());
@@ -607,3 +611,57 @@ async function startServer() {
 }
 
 startServer();
+
+app.get('/api/test-supabase', async (req, res) => {
+  const { data, error } = await supabase
+    .from('events')
+    .select('*');
+
+  if (error) {
+    return res.status(500).json(error);
+  }
+
+  res.json(data);
+});
+app.post('/api/ai/search', async (req, res) => {
+  try {
+    const { query } = req.body;
+
+    const events = Database.getEvents();
+
+    if (!ai) {
+      return res.json(events);
+    }
+
+    const prompt = `
+User Query:
+"${query}"
+
+Available Events:
+${JSON.stringify(events)}
+
+Return JSON only:
+
+{
+  "matchingEvents":[]
+}
+`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json"
+      }
+    });
+
+    const result = JSON.parse(response.text || '{}');
+
+    res.json(result);
+
+  } catch (error: any) {
+    res.status(500).json({
+      error: error.message
+    });
+  }
+});
